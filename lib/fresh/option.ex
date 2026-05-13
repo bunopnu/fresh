@@ -11,6 +11,10 @@ defmodule Fresh.Option do
 
   def mint_upgrade_opts(opts), do: Keyword.get(opts, :mint_upgrade_opts, [])
 
+  def proxy(opts), do: Keyword.get(opts, :proxy)
+
+  def proxy_headers(opts), do: Keyword.get(opts, :proxy_headers, [])
+
   def backoff_max(opts), do: Keyword.get(opts, :backoff_max, 30_000)
 
   def error_logging(opts), do: Keyword.get(opts, :error_logging, true)

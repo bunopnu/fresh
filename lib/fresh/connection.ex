@@ -83,10 +83,13 @@ defmodule Fresh.Connection do
 
     headers = Option.headers(data.opts)
 
-    connect_opts = [
-      protocols: [:http1],
-      transport_opts: Option.transport_opts(data.opts)
-    ]
+    connect_opts =
+      [
+        protocols: [:http1],
+        transport_opts: Option.transport_opts(data.opts),
+        proxy_headers: Option.proxy_headers(data.opts)
+      ]
+      |> maybe_put_proxy(Option.proxy(data.opts))
 
     upgrade_opts = Option.mint_upgrade_opts(data.opts)
 
@@ -400,4 +403,7 @@ defmodule Fresh.Connection do
 
     {:stop, reason}
   end
+
+  defp maybe_put_proxy(opts, nil), do: opts
+  defp maybe_put_proxy(opts, proxy), do: Keyword.put(opts, :proxy, proxy)
 end
