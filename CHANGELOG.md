@@ -4,6 +4,10 @@ This changelog documents all noteworthy changes in the project.
 
 ## Next
 
+### Added
+
+- `:proxy` and `:proxy_headers` options to tunnel the underlying Mint connection through an HTTP proxy.
+
 ## v0.4.4 - 13th April 2023
 
 - Just a small bump, nothing actually.

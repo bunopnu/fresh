@@ -69,7 +69,8 @@ defmodule Fresh do
 
   @typedoc "Represents various error scenarios that can occur during WebSocket communication."
   @type error ::
-          {:connecting_failed, Mint.Types.error()}
+          {:connect_options_failed, term()}
+          | {:connecting_failed, Mint.Types.error()}
           | {:upgrading_failed, Mint.WebSocket.error()}
           | {:streaming_failed, Mint.Types.error()}
           | {:establishing_failed, Mint.WebSocket.error()}
@@ -89,8 +90,11 @@ defmodule Fresh do
 
   * `:name` - Registers a name for the WebSocket connection, allowing you to refer to it later using a name.
   * `:headers` - Specifies a list of headers to include in the WebSocket connection request. These headers will be sent during the connection upgrade.
+  * `:connect_options` - A zero-arity callback invoked before every connection attempt. It returns `{:ok, options}` to override attempt-specific options such as `:headers`, `:proxy`, and `:proxy_headers`, or `{:error, reason}` to retry through the normal connection error path. Resolved options are not retained between attempts.
   * `:transport_opts` - Additional options to pass to the transport layer used for the WebSocket connection. Consult the [Mint.HTTP documentation](https://hexdocs.pm/mint/Mint.HTTP.html#connect/4-options) for more informations.
   * `:mint_upgrade_opts` - Extra options to provide to [Mint.WebSocket](https://github.com/elixir-mint/mint_web_socket) during the WebSocket upgrade process. Consult the [Mint.WebSocket documentation](https://hexdocs.pm/mint_web_socket/Mint.WebSocket.html#upgrade/5-options) for additional information.
+  * `:proxy` - A `{scheme, address, port, opts}` tuple identifying an HTTP proxy to tunnel the connection through. Passed straight to [`Mint.HTTP.connect/4`](https://hexdocs.pm/mint/Mint.HTTP.html#connect/4-options). Defaults to no proxy.
+  * `:proxy_headers` - Headers to send to the proxy during the `CONNECT` request (or merged into the request headers for unsafe proxies). See [`Mint.HTTP.connect/4`](https://hexdocs.pm/mint/Mint.HTTP.html#connect/4-options).
   * `:ping_interval` - This option is used for keeping the WebSocket connection alive by sending empty ping frames at regular intervals, specified in milliseconds. The default value is `30000` (30 seconds). To disable ping frames, set this option to `0`.
   * `:error_logging` - Allows toggling logging for error messages. Enabled by default.
   * `:info_logging` - Allows toggling logging for informational messages. Enabled by default.
@@ -113,9 +117,12 @@ defmodule Fresh do
   """
   @type option ::
           {:name, :gen_statem.server_name()}
+          | {:connect_options, (-> {:ok, keyword()} | {:error, term()})}
           | {:headers, Mint.Types.headers()}
           | {:transport_opts, keyword()}
           | {:mint_upgrade_opts, keyword()}
+          | {:proxy, {Mint.Types.scheme(), Mint.Types.address(), :inet.port_number(), keyword()}}
+          | {:proxy_headers, Mint.Types.headers()}
           | {:ping_interval, non_neg_integer()}
           | {:error_logging, boolean()}
           | {:info_logging, boolean()}
