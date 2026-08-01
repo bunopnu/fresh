@@ -32,7 +32,12 @@ defmodule Fresh.TestClient do
 
   def handle_error(error, state) do
     send(state[:pid], {:error, error})
-    :close
+
+    if state[:reconnect_on_error] do
+      :reconnect
+    else
+      :close
+    end
   end
 
   def handle_disconnect(code, reason, state) do

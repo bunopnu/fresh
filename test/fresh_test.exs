@@ -42,6 +42,67 @@ defmodule FreshTest do
       Fresh.send(:client, {:text, "hi :)"})
       assert_receive {:data, {:text, "hi :)"}}
     end
+
+    test "resolves connection options again before reconnecting", state do
+      test_pid = self()
+      {:ok, token} = Agent.start_link(fn -> "first" end)
+
+      connect_options = fn ->
+        value = Agent.get(token, & &1)
+        send(test_pid, {:connect_options, value})
+        {:ok, headers: [{"authorization", "Bearer " <> value}]}
+      end
+
+      {:ok, client} =
+        TestClient.start_link(
+          uri: "ws://localhost:8080/websocket",
+          state: state,
+          opts: state[:opts] ++ [connect_options: connect_options]
+        )
+
+      assert_receive {:connect_options, "first"}
+      assert_receive {:data, {:text, "hello"}}
+
+      Agent.update(token, fn _ -> "second" end)
+      Fresh.close(client, 1002, "")
+
+      assert_receive {:close, 1000, ""}
+      assert_receive {:connect_options, "second"}
+      assert_receive {:data, {:text, "hello"}}
+    end
+
+    test "retries connection option callback failures", state do
+      test_pid = self()
+      {:ok, attempts} = Agent.start_link(fn -> 0 end)
+
+      connect_options = fn ->
+        attempt = Agent.get_and_update(attempts, &{&1, &1 + 1})
+        send(test_pid, {:connect_options_attempt, attempt})
+
+        case attempt do
+          0 -> {:error, :token_unavailable}
+          _ -> {:ok, headers: [{"authorization", "Bearer current"}]}
+        end
+      end
+
+      {:ok, _client} =
+        TestClient.start_link(
+          uri: "ws://localhost:8080/websocket",
+          state: Map.put(state, :reconnect_on_error, true),
+          opts:
+            state[:opts] ++
+              [
+                connect_options: connect_options,
+                backoff_initial: 10,
+                backoff_max: 10
+              ]
+        )
+
+      assert_receive {:connect_options_attempt, 0}
+      assert_receive {:error, {:connect_options_failed, :token_unavailable}}
+      assert_receive {:connect_options_attempt, 1}
+      assert_receive {:data, {:text, "hello"}}
+    end
   end
 
   describe "Test Echo Server:" do

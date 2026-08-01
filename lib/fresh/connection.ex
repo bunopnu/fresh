@@ -65,47 +65,9 @@ defmodule Fresh.Connection do
   end
 
   def disconnected(:internal, :connect, data) do
-    uri = URI.parse(data.uri)
-
-    {http_scheme, ws_scheme} =
-      case uri.scheme do
-        "ws" -> {:http, :ws}
-        "wss" -> {:https, :wss}
-      end
-
-    path = uri.path || "/"
-
-    path =
-      case uri.query do
-        nil -> path
-        query -> path <> "?" <> query
-      end
-
-    headers = Option.headers(data.opts)
-
-    connect_opts =
-      [
-        protocols: [:http1],
-        transport_opts: Option.transport_opts(data.opts),
-        proxy_headers: Option.proxy_headers(data.opts)
-      ]
-      |> maybe_put_proxy(Option.proxy(data.opts))
-
-    upgrade_opts = Option.mint_upgrade_opts(data.opts)
-
-    with {:ok, conn} <- Mint.HTTP.connect(http_scheme, uri.host, uri.port, connect_opts),
-         {:ok, conn, ref} <- Mint.WebSocket.upgrade(ws_scheme, conn, path, headers, upgrade_opts) do
-      {:next_state, :connected, %__MODULE__{data | connection: conn, request_ref: ref}}
-    else
-      {:error, reason} ->
-        {:connecting_failed, reason}
-        |> handle_error(data)
-        |> data_to_event()
-
-      {:error, conn, reason} ->
-        {:upgrading_failed, reason}
-        |> handle_error(data, connection: conn)
-        |> data_to_event()
+    case Option.resolve_connect_options(data.opts) do
+      {:ok, opts} -> connect(data, opts)
+      {:error, reason} -> retry_connect(data, {:connect_options_failed, reason})
     end
   end
 
@@ -158,6 +120,54 @@ defmodule Fresh.Connection do
   @impl true
   def terminate(reason, _state, data) do
     data.module.handle_terminate(reason, data.inner_state)
+  end
+
+  defp connect(data, opts) do
+    uri = URI.parse(data.uri)
+
+    {http_scheme, ws_scheme} =
+      case uri.scheme do
+        "ws" -> {:http, :ws}
+        "wss" -> {:https, :wss}
+      end
+
+    path =
+      case uri.query do
+        nil -> uri.path || "/"
+        query -> (uri.path || "/") <> "?" <> query
+      end
+
+    connect_opts =
+      [
+        protocols: [:http1],
+        transport_opts: Option.transport_opts(opts),
+        proxy_headers: Option.proxy_headers(opts)
+      ]
+      |> maybe_put_proxy(Option.proxy(opts))
+
+    with {:ok, conn} <- Mint.HTTP.connect(http_scheme, uri.host, uri.port, connect_opts),
+         {:ok, conn, ref} <-
+           Mint.WebSocket.upgrade(
+             ws_scheme,
+             conn,
+             path,
+             Option.headers(opts),
+             Option.mint_upgrade_opts(opts)
+           ) do
+      {:next_state, :connected, %__MODULE__{data | connection: conn, request_ref: ref}}
+    else
+      {:error, reason} ->
+        retry_connect(data, {:connecting_failed, reason})
+
+      {:error, conn, reason} ->
+        retry_connect(data, {:upgrading_failed, reason}, connection: conn)
+    end
+  end
+
+  defp retry_connect(data, error, additional \\ []) do
+    error
+    |> handle_error(data, additional)
+    |> data_to_event()
   end
 
   ### ===============================================================

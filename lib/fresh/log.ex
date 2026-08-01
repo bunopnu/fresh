@@ -31,6 +31,9 @@ defmodule Fresh.Log do
   defp message_to_string(:established, _extra),
     do: "WebSocket connection established"
 
+  defp message_to_string(:connect_options_failed, reason),
+    do: "Resolving connection options failed: #{inspect(reason)}"
+
   defp message_to_string(:connecting_failed, reason),
     do: "Connecting to host failed: #{inspect(reason)}"
 
