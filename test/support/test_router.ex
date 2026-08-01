@@ -13,4 +13,9 @@ defmodule Fresh.TestRouter do
     |> WebSockAdapter.upgrade(Fresh.WebSocketHandler, [], timeout: :infinity)
     |> halt()
   end
+
+  get "/slow-forbidden" do
+    Process.sleep(50)
+    send_resp(conn, 403, "forbidden")
+  end
 end

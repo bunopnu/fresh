@@ -80,6 +80,10 @@ defmodule Fresh.Connection do
     :keep_state_and_data
   end
 
+  def connected(:info, :ping, %__MODULE__{websocket: nil}) do
+    :keep_state_and_data
+  end
+
   def connected(:info, :ping, data) do
     {:ping, <<>>}
     |> send_frame(data)
@@ -104,6 +108,10 @@ defmodule Fresh.Connection do
         |> handle_generic_callback(data)
         |> data_to_event()
     end
+  end
+
+  def connected(:cast, {:request, _frame}, %__MODULE__{websocket: nil}) do
+    :keep_state_and_data
   end
 
   def connected(:cast, {:request, frame}, data) do
